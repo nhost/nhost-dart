@@ -55,15 +55,21 @@ Link combinedLinkForNhostAuth(
   return Link.split(
     (Request request) {
       final document = request.operation.document;
+      final operationName = request.operation.operationName;
       final operationDefs =
           document.definitions.whereType<OperationDefinitionNode>().toList();
-      final operationTypes = operationDefs.map((def) => def.type).toSet();
+      final matchingDefs = operationName == null
+          ? operationDefs
+          : operationDefs
+              .where((def) => def.name?.value == operationName)
+              .toList();
+      final activeDefs = matchingDefs.isNotEmpty ? matchingDefs : operationDefs;
+      final operationTypes = activeDefs.map((def) => def.type).toSet();
 
       log.finest(
-          () => 'Issuing request, operations=${operationDefs.toLogString()}');
+          () => 'Issuing request, operations=${activeDefs.toLogString()}');
 
-      // If any of the operations in the request are subscriptions, we forward
-      // the entire request along to the websocket
+      // Forward to websocket only when the selected operation is a subscription
       return operationTypes.contains(OperationType.subscription);
     },
     webSocketLinkForNhost(
